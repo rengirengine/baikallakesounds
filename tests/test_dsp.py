@@ -14,7 +14,7 @@ def test_pink_is_unit_rms_and_tilted():
     f = np.fft.rfftfreq(len(x), 1 / SR)
     lo = spec[(f > 100) & (f < 200)].mean()
     hi = spec[(f > 1000) & (f < 2000)].mean()
-    assert db(np.sqrt(lo / hi)) == pytest.approx(10.0, abs=1.5)     # -3 dB/octave over 3.3 octaves
+    assert db(np.sqrt(lo / hi)) == pytest.approx(10.0, abs=1.5)     # minus 3 dB per octave over 3.3 octaves
 
 
 def test_seeded_noise_is_reproducible():
@@ -42,8 +42,8 @@ def test_stem_put_pan_and_levels():
     st.put(np.ones(100), 0.5, pan=-1.0)
     assert st.R.max() == pytest.approx(0.0, abs=1e-12)
     assert st.L[int(0.5 * SR)] == pytest.approx(1.0)
-    st.put(np.ones(10), -1.0)               # entirely before the start: ignored
-    st.put(np.ones(SR), 0.99)               # clipped at the end
+    st.put(np.ones(10), -1.0)               # lies entirely before the start and is ignored
+    st.put(np.ones(SR), 0.99)               # extends past the end and is clipped
     st.level_peak(0.5)
     assert st.peak() == pytest.approx(0.5)
     st.level_rms(0.0, 1.0, -20.0)

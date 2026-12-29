@@ -1,4 +1,4 @@
-"""Command line: ``baikal-sound render`` and ``baikal-sound check-sync``."""
+"""Command-line entry point for ``baikal-sound render`` and ``baikal-sound check-sync``."""
 import argparse
 import os
 import sys
@@ -53,7 +53,7 @@ def main(argv=None):
     r = sub.add_parser('render', help='render the 30 s soundtrack')
     r.add_argument('-o', '--out', default='out', help='output folder (default: out)')
     r.add_argument('--seed', type=int, default=DEFAULT_SEED, help=f'random seed (default {DEFAULT_SEED}: the reference render)')
-    r.add_argument('--stems', action='store_true', help='also write every levelled, dry stem as 32-bit float WAV')
+    r.add_argument('--stems', action='store_true', help='also write every leveled, dry stem as 32-bit float WAV')
     r.add_argument('--groups', action='store_true', help='also write the train and branch-snow groups (for check-sync)')
     r.add_argument('--no-spectrogram', action='store_true', help='skip the spectrogram PNG')
     r.add_argument('-v', '--verbose', action='store_true', help='print each stem as it is built')

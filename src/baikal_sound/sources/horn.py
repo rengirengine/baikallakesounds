@@ -1,4 +1,4 @@
-"""The typhon: a GOST 28466-90 type 1 diaphragm air horn, 370 Hz fundamental."""
+"""Locomotive air horn, synthesized as a diaphragm horn with a 370 Hz fundamental."""
 import numpy as np
 
 from ..constants import C_AIR, N, PRE, SR
@@ -7,16 +7,20 @@ from ..geometry.train import HORN_HEIGHT, HORN_OFFSET
 from ..score import HORN_DURATION, HORN_LEAD, HORN_SEARCH
 from ..stem import Stem
 
-# echoes off the forested cutting behind the line, then the hills above Slyudyanka:
-# (delay s, gain, low-pass Hz, pan)
+# echoes from the forested cutting behind the line and then from the distant hills,
+# as (delay in s, gain, low-pass cutoff in Hz, pan)
 ECHOES = ((0.42, 0.20, 2200.0, 0.35), (1.15, 0.11, 1400.0, -0.45), (2.6, 0.06, 900.0, 0.2))
 
 
 def typhon(dur=HORN_DURATION, f0=370.0, seed=7):
-    """Diaphragm air horn: Rosenberg-type flow pulses (slow opening, quick closing) whose
-    rate starts flat and rises to pitch as the air pressure builds, period jitter and
-    shimmer, a rough fall-off as the pressure collapses, radiated through the horn bell
-    (high-passed, broad lift, no narrow resonance)."""
+    """Synthesize the diaphragm air horn.
+
+    The source is a train of Rosenberg-type flow pulses that open slowly and close
+    quickly. Their rate starts flat and rises to pitch as the air pressure builds. The
+    pulses carry period jitter and shimmer. At low pressure, during the onset and the
+    release, alternate pulses are weaker. The horn bell is modeled as a high-pass filter
+    with a broad lift and without narrow resonances.
+    """
     r = np.random.default_rng(seed)
     n = int((dur + 0.7) * SR)
     t = np.arange(n) / SR
@@ -33,7 +37,7 @@ def typhon(dur=HORN_DURATION, f0=370.0, seed=7):
                     np.where(frac < Tp + Tn, np.cos(0.5 * np.pi * (frac - Tp) / Tn), 0.0))
     cyc = np.floor(ph).astype(int)
     shim = 1 + 0.03 * r.standard_normal(cyc.max() + 2)[cyc]
-    # rough onset and offset: alternate cycles weaker (period doubling) at low pressure
+    # weaken alternate cycles at low pressure (period doubling) for a rough onset and release
     rough = 1 - 0.35 * (1 - sstep(pres * 1.6)) * (cyc % 2)
     flow = flow * shim * rough
     radiated = np.diff(flow, prepend=0.0) * SR / (2 * np.pi * f0)
@@ -46,7 +50,7 @@ def typhon(dur=HORN_DURATION, f0=370.0, seed=7):
 
 
 def horn(ctx):
-    """One long "attention" blast, starting HORN_LEAD seconds before the engine's closest pass."""
+    """Render one long warning blast that starts HORN_LEAD seconds before the locomotive's closest pass."""
     lis = ctx.listener
     P = ctx.on_track(HORN_OFFSET, HORN_HEIGHT)
     _, _, dist = lis.spatial(P, 30.0)

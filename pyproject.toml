@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "baikal-sound"
 version = "0.1.0"
-description = "Procedural, physically placed sound design for a winter Lake Baikal shot: ice, wind, taiga and a passing VL60PK train."
+description = "Procedural, physically placed sound design for a winter shot of Lake Baikal with ice, wind, taiga and a passing electric train."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [

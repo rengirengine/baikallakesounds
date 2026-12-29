@@ -1,6 +1,6 @@
-"""What the sound listens to: track, camera path, train layout and the wind-gust field.
+"""Scene geometry for the sound, covering the track, camera path, train layout and gust field.
 
-Pure NumPy geometry. Nothing here renders anything.
+These modules contain NumPy geometry alone and do not render audio.
 """
 from .camera import KEYS, CameraPath
 from .gust import gust

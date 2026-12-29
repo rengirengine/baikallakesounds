@@ -1,4 +1,4 @@
-"""A stem: one stereo layer of the soundtrack (wind, joints, ice, ...)."""
+"""Stereo stem, which holds one layer of the soundtrack such as the wind or the ice."""
 import math
 
 import numpy as np
@@ -13,7 +13,7 @@ class Stem:
         self.R = np.zeros(n)
 
     def put(self, sig, t0, pan=0.0, gain=1.0):
-        """Add a mono event starting at ``t0`` seconds, constant-power panned (-1 left .. +1 right)."""
+        """Add a mono event at ``t0`` seconds with constant-power panning, where ``pan`` runs from minus 1 (left) to 1 (right)."""
         n = len(self.L)
         i0 = int(round(t0 * SR))
         if i0 >= n or i0 + len(sig) <= 0:
@@ -26,13 +26,13 @@ class Stem:
         self.R[i0:i0 + len(seg)] += seg * math.sin(a)
 
     def full(self, y, pan):
-        """Add a full-length mono signal with a (possibly time-varying) pan."""
+        """Add a full-length mono signal with a constant or time-varying pan."""
         a = (np.clip(pan, -1, 1) + 1) * math.pi / 4
         self.L += y * np.cos(a)
         self.R += y * np.sin(a)
 
     def rms(self, a, b):
-        """RMS over both channels between ``a`` and ``b`` seconds."""
+        """Return the RMS of both channels between ``a`` and ``b`` seconds."""
         s = slice(int(a * SR), int(b * SR))
         return math.sqrt((np.mean(self.L[s] ** 2) + np.mean(self.R[s] ** 2)) / 2) + 1e-12
 
@@ -44,11 +44,11 @@ class Stem:
         self.R *= k
 
     def level_rms(self, a, b, target_db):
-        """Scale so the RMS between ``a`` and ``b`` seconds is ``target_db`` dBFS."""
+        """Scale the stem so that its RMS between ``a`` and ``b`` seconds equals ``target_db`` dBFS."""
         self.scale(10 ** (target_db / 20) / self.rms(a, b))
 
     def level_peak(self, target):
-        """Scale so the absolute peak is ``target``."""
+        """Scale the stem so that its absolute peak equals ``target``."""
         self.scale(target / self.peak())
 
     def stereo(self):

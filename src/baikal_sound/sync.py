@@ -1,7 +1,8 @@
-"""Does a finished mix line up with this render? Cross-correlation of matching layers.
+"""Synchronization check of a finished mix against this render, based on cross-correlation of matching layers.
 
-Typical use: the delivered film mix minus its lake-only render leaves the train; compare
-that with this package's train group. A lag of 0 ms means the sound and the picture agree.
+Subtracting the lake-only render from the delivered film mix leaves the train. The
+check compares that difference with the train group of this package. A lag of 0 ms
+indicates that the sound and the picture agree.
 """
 import numpy as np
 from scipy import signal
@@ -9,7 +10,7 @@ from scipy.io import wavfile
 
 
 def load_mono(path):
-    """(sample rate, mono float signal) of a 16-bit WAV."""
+    """Return ``(sample rate, mono float signal)`` for a 16-bit WAV."""
     sr, x = wavfile.read(path)
     x = x.astype(np.float64) / 32768.0
     return sr, (x.mean(1) if x.ndim == 2 else x)
@@ -27,8 +28,11 @@ def envelope(x, sr, ms=10.0):
 
 
 def xlag(a, b, sr, max_lag=0.5):
-    """Lag of ``b`` relative to ``a`` (s, + = b late) at the normalised cross-correlation
-    peak within ``max_lag``; returns (lag, peak, 50th-highest correlation)."""
+    """Return the lag of ``b`` relative to ``a`` at the normalized cross-correlation peak within ``max_lag``.
+
+    The lag is in seconds and is positive when ``b`` is late. The result is
+    ``(lag, peak, 50th-highest correlation)``.
+    """
     n = len(a)
     A = np.fft.rfft(a - a.mean(), 2 * n)
     B = np.fft.rfft(b - b.mean(), 2 * n)
@@ -44,11 +48,11 @@ TRAIN_WINDOWS = ((2, 8), (8, 14), (14, 20), (20, 26), (24, 29.5))
 
 
 def check(mix, lake, ice, train, branch):
-    """Compare a delivered mix with this package's renders; returns the report as text.
+    """Compare a delivered mix with the renders of this package and return a text report.
 
     mix:    the full soundtrack            lake:   the same mix without the train
-    ice:    the ice layer alone            train:  this package's train group (render --groups)
-    branch: this package's branch-snow group
+    ice:    the ice layer alone            train:  the train group from ``render --groups``
+    branch: the branch-snow group from ``render --groups``
     """
     sr, mix = load_mono(mix)
     _, lake = load_mono(lake)
@@ -59,7 +63,7 @@ def check(mix, lake, ice, train, branch):
     mix, lake, ice, tr, br = mix[:n], lake[:n], ice[:n], tr[:n], br[:n]
     out = [f'soundtrack: {n / sr:.3f} s at {sr} Hz']
 
-    # the train: mix minus lake-only, against the train group, over the pass-by and per window
+    # compare the mix minus the lake-only render with the train group, over the pass-by and per window
     train_mix = band(mix - lake, sr, 150, 4000)
     tr = band(tr, sr, 150, 4000)
     w = slice(int(10 * sr), int(28 * sr))
@@ -70,12 +74,13 @@ def check(mix, lake, ice, train, branch):
         l2, p2, _ = xlag(tr[ww], train_mix[ww], sr, 0.2)
         out.append(f'   {a:4.1f}-{b:4.1f} s: lag {l2 * 1000:+.1f} ms, corr {p2:.3f}')
 
-    # branch snow: envelopes in the 1.5-6 kHz band
+    # compare branch-snow envelopes in the band from 1.5 to 6 kHz
     lag_b, pb, pb50 = xlag(envelope(band(br, sr, 1500, 6000), sr), envelope(band(lake, sr, 1500, 6000), sr), sr, 0.5)
     out.append(f'branch snow (envelope, 1.5-6 kHz): lag {lag_b * 1000:+.1f} ms, correlation {pb:.3f} (50th-highest {pb50:.3f})')
 
-    # branch snow, sharper: the weather-only part (lake minus ice), events only (slow level removed),
-    # correlation at 0 against the spread of correlations at 0.5-3 s offsets
+    # For a sharper branch-snow test, take the weather-only part (lake minus ice) and remove
+    # its slow level changes. Then compare the correlation at zero lag with the correlations
+    # at offsets of 0.5 to 3 s.
     win = int(0.5 * sr)
     eb = envelope(band(br, sr, 300, 6000), sr, 20.0)
     ew = envelope(band(lake - ice, sr, 300, 6000), sr, 20.0)

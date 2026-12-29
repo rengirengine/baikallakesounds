@@ -1,4 +1,4 @@
-"""Shared state for one render: the scene, the listener, the random stream and diagnostics."""
+"""Shared state of one render, which holds the scene, the listener, the random stream and diagnostics."""
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -13,7 +13,7 @@ class RenderContext:
     listener: Listener
     rng: np.random.Generator
     info: dict = field(default_factory=dict)      # counts and times reported after the render
-    windows: dict = field(default_factory=dict)   # named time windows (s) the mix levels against
+    windows: dict = field(default_factory=dict)   # named time windows (s) used as level references in the mix
     cache: dict = field(default_factory=dict)     # control signals shared by several stems
 
     @classmethod
@@ -23,11 +23,11 @@ class RenderContext:
 
     @property
     def front(self):
-        """Arc length of the loco front at every control time."""
+        """Return the arc length of the locomotive front at each control time."""
         return self.scene.front(self.listener.times)
 
     def on_track(self, off, h=0.0):
-        """Path (control rate) of a point ``off`` metres behind the loco front, ``h`` above the rails."""
+        """Return the control-rate path of a point ``off`` meters behind the locomotive front and ``h`` meters above the rails."""
         P = self.scene.track.pos(self.front - off)
         P[:, 1] += h
         return P

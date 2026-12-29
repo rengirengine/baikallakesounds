@@ -1,4 +1,4 @@
-"""Writing WAV files and the spectrogram."""
+"""Output of WAV files and the spectrogram."""
 import os
 
 import numpy as np
@@ -9,26 +9,26 @@ from .constants import SR
 
 
 def write_pcm16(path, L, R):
-    """Write a stereo 16-bit WAV of signals already in [-1, 1]."""
+    """Write a stereo 16-bit WAV of signals that already lie between minus 1 and 1."""
     _mkdir(path)
     wavfile.write(path, SR, (np.stack([L, R], 1) * 32767).astype(np.int16))
 
 
 def write_normalised(path, L, R, peak=0.9):
-    """Write a stereo 16-bit WAV, peak-normalised to ``peak``."""
+    """Write a stereo 16-bit WAV, peak-normalized to ``peak``."""
     pk = max(np.abs(L).max(), np.abs(R).max()) + 1e-12
     _mkdir(path)
     wavfile.write(path, SR, (np.stack([L, R], 1) / pk * peak * 32767).astype(np.int16))
 
 
 def write_float(path, L, R):
-    """Write a stereo 32-bit float WAV, levels untouched (for stems: re-layer them in a DAW)."""
+    """Write a stereo 32-bit float WAV without changing levels. Stems written this way can be layered again in a DAW."""
     _mkdir(path)
     wavfile.write(path, SR, np.stack([L, R], 1).astype(np.float32))
 
 
 def save_spectrogram(path, L, R):
-    """Save a spectrogram PNG of the mono sum. Needs matplotlib."""
+    """Save a spectrogram PNG of the mono sum. This function requires matplotlib."""
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt

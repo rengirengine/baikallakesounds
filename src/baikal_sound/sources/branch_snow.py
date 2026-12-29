@@ -1,4 +1,4 @@
-"""Snow sliding off branches: a rustle, then a soft landing, in sync with the picture's bursts."""
+"""Snow sliding off branches, heard as a rustle and then a soft landing in sync with the bursts in the picture."""
 from ..constants import C_AIR, SR
 from ..dsp import bp, dist_lp, env, lp
 from ..stem import Stem

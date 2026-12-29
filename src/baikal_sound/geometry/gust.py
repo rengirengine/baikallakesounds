@@ -1,21 +1,22 @@
-"""The travelling wind gust: the one non-periodic gust field shared by the picture and the sound.
+"""Traveling wind gust, the non-periodic gust field shared by the picture and the sound.
 
-In the picture this field bends the trees and streams the drifting snow; in the sound it
-drives the wind, the blowing snow and the taiga. This is a float32 NumPy port of the
-renderer's ``gust_fn`` (C), so the two stay in step. Values may differ from the compiled
-C in the last float32 bit (the renderer is built with -ffast-math).
+The renderer uses this field to bend the trees and to move the drifting snow. In the
+sound, the field sets the gain of the wind, the blowing snow and the taiga. This module
+is a float32 NumPy port of the renderer's C function ``gust_fn``, which keeps the sound
+in sync with the picture. Because the renderer is compiled with -ffast-math, values may
+differ from it in the last float32 bit.
 
-Gust fronts are blown downwind at about 6.5 m/s. Their spacing and strength vary
-(value noise along the wind), and they are warped across the wind.
+Gust fronts travel downwind at about 6.5 m/s. Their spacing and strength follow value
+noise along the wind direction. The fronts are also warped across the wind.
 """
 import numpy as np
 
 F = np.float32
-GUST_SPEED = 6.5            # m/s, how fast gust fronts travel downwind
+GUST_SPEED = 6.5            # speed at which gust fronts travel downwind (m/s)
 
 
 def _hash01(i, seed):
-    """Integer hash of (i, seed) to [0, 1) (the renderer's h2f), wrapping in 32 bits."""
+    """Hash ``i`` and ``seed`` to values from 0 up to but excluding 1, with 32-bit wraparound, as the renderer's ``h2f`` does."""
     h = i.astype(np.uint32) * np.uint32(374761393) + np.uint32(seed) * np.uint32(668265263)
     h = (h ^ (h >> np.uint32(13))) * np.uint32(1274126177)
     h ^= h >> np.uint32(16)
@@ -23,7 +24,7 @@ def _hash01(i, seed):
 
 
 def _value_noise_1d(x, seed):
-    """Smooth 1-D value noise in [0, 1)."""
+    """Return smooth one-dimensional value noise from 0 up to but excluding 1."""
     fl = np.floor(x)
     i = fl.astype(np.int64)
     f = x - fl
@@ -37,8 +38,10 @@ def _smoothstep(e0, e1, x):
 
 
 def gust(xz, t, wind):
-    """Gust strength in [0, 1] at points ``xz`` (n, 2) and times ``t`` (n,) for a unit
-    wind direction ``wind`` = (wx, wz)."""
+    """Return the gust strength, from 0 to 1, at points ``xz`` of shape (n, 2) and times ``t`` of shape (n,).
+
+    ``wind`` is the unit wind direction ``(wx, wz)``.
+    """
     xz = np.asarray(xz, F).reshape(-1, 2)
     t = np.broadcast_to(np.asarray(t, F), (len(xz),))
     x, z = xz[:, 0], xz[:, 1]

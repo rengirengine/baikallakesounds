@@ -1,4 +1,4 @@
-"""VL60PK machinery and pantograph, rendered as moving sources (physical Doppler)."""
+"""Locomotive machinery and pantograph, rendered as moving sources with physical Doppler shift."""
 import math
 
 import numpy as np
@@ -10,9 +10,9 @@ from ..geometry.train import (GEAR_TEETH, L_CPL, MACHINERY_HEIGHT, PANTO_HEIGHT,
 from ..score import ARC_TIMES, COMPRESSOR_ON
 from ..stem import Stem
 
-FAN_BLADE_PASS = 24.2 * 10      # traction-motor fan: 1450 rpm, 10 blades (Hz)
-HUM_F0 = 100.0                  # transformer hum (Hz) and its series
-COMPRESSOR_RPM = 850            # KT-6, three cylinders
+FAN_BLADE_PASS = 24.2 * 10      # blade-pass frequency of the traction-motor fan at 1450 rpm with 10 blades (Hz)
+HUM_F0 = 100.0                  # fundamental of the transformer hum series (Hz)
+COMPRESSOR_RPM = 850            # speed of the three-cylinder air compressor (rpm)
 
 
 def _source_time():
@@ -20,9 +20,13 @@ def _source_time():
 
 
 def machinery(ctx):
-    """Traction-motor fan roar with a faint blade-pass band, 100 Hz transformer hum series,
-    gear mesh at 82 teeth (kept very low so it never reads as a whine), and a KT-6
-    compressor cycling for part of the shot."""
+    """Render the locomotive machinery.
+
+    The fan roar of the traction motors carries a faint blade-pass band. The transformer
+    adds a hum series on 100 Hz. The gear mesh at 82 teeth per wheel revolution stays
+    very low in the mix so that listeners do not hear it as a whine. The air compressor
+    runs during part of the shot.
+    """
     rng, speed = ctx.rng, ctx.scene.train_speed
     n = N + PRE
     tl = _source_time()
@@ -49,7 +53,7 @@ def machinery(ctx):
 
 
 def _compressor(rng, n, tl):
-    """Three-cylinder piston thumps, cutting in for a while."""
+    """Return the piston thumps of the three-cylinder compressor, active during COMPRESSOR_ON."""
     comp = np.zeros(n)
     cyc = COMPRESSOR_RPM / 60.0
     t_on, t_off = COMPRESSOR_ON
@@ -66,8 +70,10 @@ def _compressor(rng, n, tl):
 
 
 def pantograph(ctx):
-    """Steady hiss of the pantograph on the frosty contact wire, with a few short arcs
-    (crackle and a 100 Hz buzz)."""
+    """Render the steady hiss of the pantograph on the frosty contact wire.
+
+    A few short arcs add crackle and a 100 Hz buzz.
+    """
     rng = ctx.rng
     n = N + PRE
     hiss = unit(bp(rng.standard_normal(n), 2500, 9000)) * 0.25

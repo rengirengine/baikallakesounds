@@ -1,4 +1,4 @@
-"""Full render regression: the numbers the original soundtrack script printed."""
+"""Regression tests that compare the full render with the values printed by the original soundtrack script."""
 import numpy as np
 import pytest
 
@@ -7,10 +7,10 @@ from baikal_sound.dsp import db, rms
 
 pytestmark = pytest.mark.slow
 
-# per-window programme level of the reference render (dBFS RMS)
+# program level of the reference render per time window (dBFS RMS)
 REF_WINDOWS = {(0, 2): -27.4, (2, 7): -27.1, (7, 12): -22.1, (12, 17): -19.3,
                (17, 22): -15.9, (22, 26): -19.6, (26, 30): -17.7}
-# per-stem RMS (dB) in 12-24 s and peak (dB) after levelling
+# RMS from 12 to 24 s and peak of each stem after leveling (dB)
 REF_STEMS = {'wind': (-21.7, -8.1), 'snow': (-29.4, -5.4), 'forest': (-25.8, -8.1), 'rolling': (-24.1, -8.3),
              'joints': (-21.3, 5.8), 'flange': (-40.0, -18.0), 'loco': (-25.8, -10.5), 'panto': (-40.8, -24.4),
              'horn': (-22.2, -1.2), 'ice': (-32.5, -1.4), 'branch': (-41.7, -18.4)}
@@ -56,7 +56,7 @@ def test_reproducible_and_seeded():
     assert np.array_equal(a.L, b.L) and np.array_equal(a.R, b.R)
     c = render(seed=1)
     assert not np.allclose(a.L, c.L)
-    assert c.info['joint_hits'] == a.info['joint_hits']     # timing follows the picture, not the seed
+    assert c.info['joint_hits'] == a.info['joint_hits']     # timing follows the picture and does not depend on the seed
 
 
 def test_groups(st):

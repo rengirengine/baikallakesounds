@@ -1,6 +1,7 @@
-"""Baikal ice at sunset: the sheet cools and contracts, so it cracks.
+"""Baikal ice at sunset. The sheet cracks as it cools and contracts.
 
-At 100-400 m dispersion is too small to make the long "pew" sweep, so there is none.
+At distances of 100 to 400 m, dispersion in the ice is too weak to produce the long
+descending "pew" sweep. The design therefore omits it.
 """
 import math
 
@@ -16,8 +17,11 @@ REF_ICE = 120.0             # distance-gain reference for ice sources (m)
 
 
 def crack(rng, dist):
-    """Near ice crack: a rifle-shot snap, a short tearing run of micro-fractures as the
-    crack travels, and a dull thud from the plate."""
+    """Synthesize a nearby crack.
+
+    After the initial rifle-shot snap, a short run of micro-fractures follows the
+    traveling crack. The plate adds a dull thud underneath.
+    """
     m = int(1.6 * SR)
     tm = np.arange(m) / SR
     out = np.zeros(m + SR // 4)
@@ -39,7 +43,7 @@ def crack(rng, dist):
 
 
 def boom(rng, dist):
-    """Distant crack in the main sheet: a low cannon thump that rolls on."""
+    """Synthesize a distant crack in the main sheet as a low thump followed by rolling aftershocks."""
     n = int(4.5 * SR)
     out = peaknorm(lp(rng.standard_normal(n) * env(n, 0.012, 0.25), 110, 4), 1.0)
     out += peaknorm(lp(rng.standard_normal(n) * env(n, 0.06, 1.3), 70, 4), 0.55)
@@ -54,7 +58,7 @@ def boom(rng, dist):
 
 
 def groan(rng, dur):
-    """Pressure ridge grinding: irregular stick-slip through broad low resonances plus grit."""
+    """Synthesize a grinding pressure ridge from irregular stick-slip pulses through broad low resonances, with added grit."""
     n = int((dur + 0.6) * SR)
     t, times = 0.0, []
     while t < dur:
@@ -70,14 +74,14 @@ def groan(rng, dur):
 
 
 def tick(rng):
-    """A micro-crack: a 1-2 ms click of band-limited noise."""
+    """Synthesize a micro-crack as a click of band-limited noise lasting 1 to 2 ms."""
     k = int(0.03 * SR)
     tk = bp(rng.standard_normal(k) * env(k, 0.0002, 0.0014), 1200, 7000)
     return np.concatenate([tk, np.zeros(SR // 8)])
 
 
 def ice(ctx):
-    """The ice score (score.BOOMS, CRACKS, GROANS) plus scattered micro-cracks."""
+    """Render the ice events from the score (BOOMS, CRACKS and GROANS) with scattered micro-cracks."""
     lis, rng, track = ctx.listener, ctx.rng, ctx.scene.track
     stem = Stem('ice')
 

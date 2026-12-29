@@ -1,4 +1,4 @@
-"""Layering: per-stem target levels, reverb sends, and the sum into the master bus."""
+"""Stem leveling, reverb sends and summing into the master bus."""
 from dataclasses import dataclass
 
 import numpy as np
@@ -10,13 +10,17 @@ from .master import master
 
 @dataclass(frozen=True)
 class Level:
-    """A stem's target: RMS in dBFS over a window (seconds, or the name of a window
-    a source reported, such as 'horn'), or a linear peak if ``window`` is None."""
+    """Target level for one stem.
+
+    ``target`` is an RMS level in dBFS over ``window``. The window is a pair of times in
+    seconds or the name of a window that a source reported, such as 'horn'. When
+    ``window`` is None, ``target`` is a linear peak instead.
+    """
     target: float
     window: object = None
 
     def apply(self, stem, windows):
-        if stem.peak() <= 1e-9:          # a silent stem (e.g. no tight curves) stays silent
+        if stem.peak() <= 1e-9:          # leave silent stems silent, such as the flange stem on a track without tight curves
             return
         if self.window is None:
             stem.level_peak(self.target)
@@ -39,7 +43,7 @@ LEVELS = {
     'branch': Level(0.12),
 }
 
-# the order stems are summed in (it only matters in the last bit)
+# summing order of the stems, which affects the result in the last bit
 MIX_ORDER = ('wind', 'snow', 'forest', 'rolling', 'joints', 'flange', 'loco', 'panto', 'horn', 'ice', 'branch')
 BUSES = (reverb.SHORT, reverb.LONG)
 
@@ -50,14 +54,14 @@ GROUPS = {
 
 
 def level(stems, windows, levels=LEVELS):
-    """Scale every stem to its target level, in place."""
+    """Scale each stem to its target level in place."""
     for name, lv in levels.items():
         if name in stems:
             lv.apply(stems[name], windows)
 
 
 def mixdown(stems, buses=BUSES, order=MIX_ORDER):
-    """Dry sum plus reverb returns, before the master bus."""
+    """Return the dry sum plus the reverb returns, before the master bus."""
     L, R = np.zeros(N), np.zeros(N)
     sends = [[np.zeros(N), np.zeros(N)] for _ in buses]
     for name in order:
@@ -79,12 +83,12 @@ def mixdown(stems, buses=BUSES, order=MIX_ORDER):
 
 
 def mix(stems, windows, levels=LEVELS, buses=BUSES):
-    """Level the stems, sum them with their reverbs and master: final (L, R)."""
+    """Level the stems, sum them with their reverbs and master the result. Return the final ``(L, R)``."""
     level(stems, windows, levels)
     return master(*mixdown(stems, buses))
 
 
 def group(stems, names, order=MIX_ORDER):
-    """Dry sum (L, R) of a group of stems, e.g. GROUPS['train']."""
+    """Return the dry sum ``(L, R)`` of a group of stems, such as ``GROUPS['train']``."""
     picked = [stems[n] for n in order if n in names and n in stems]
     return sum(st.L for st in picked), sum(st.R for st in picked)

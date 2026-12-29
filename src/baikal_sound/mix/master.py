@@ -1,4 +1,4 @@
-"""Master bus: fades, rumble filter, loudness, lookahead limiter, final peak."""
+"""Master bus processing with fades, a rumble filter, loudness, a lookahead limiter and the final peak."""
 import math
 
 import numpy as np
@@ -9,13 +9,13 @@ from ..constants import DURATION, SR, audio_times
 from ..dsp import hp, rms, sstep
 from ..score import FADE_IN, FADE_OUT
 
-TARGET_RMS_DB = -19.0       # programme RMS (dBFS) over 0.8-29 s, before limiting
-CEILING = 0.89              # final peak (-1 dBFS)
-HIGHPASS = 25.0             # Hz
+TARGET_RMS_DB = -19.0       # program RMS (dBFS) from 0.8 to 29 s, before limiting
+CEILING = 0.89              # final peak (minus 1 dBFS)
+HIGHPASS = 25.0             # rumble high-pass cutoff (Hz)
 
 
 def limit(L, R, thr=CEILING, look=0.004, rel=0.12):
-    """Stereo-linked lookahead peak limiter (``look`` s lookahead, ``rel`` s release)."""
+    """Apply a stereo-linked peak limiter with ``look`` seconds of lookahead and ``rel`` seconds of release."""
     a = np.maximum(np.abs(L), np.abs(R))
     w = int(look * SR) * 2 + 1
     gr = 1.0 - np.minimum(1.0, thr / (maximum_filter1d(a, w) + 1e-9))
@@ -26,7 +26,7 @@ def limit(L, R, thr=CEILING, look=0.004, rel=0.12):
 
 
 def master(L, R):
-    """Fade with the picture, remove sub-rumble, set loudness, limit and normalise the peak."""
+    """Fade with the picture, remove rumble, set the loudness, limit and normalize the peak."""
     tt = audio_times()
     fade = sstep(tt / FADE_IN) * sstep((DURATION - tt) / FADE_OUT)
     L = hp(L * fade, HIGHPASS)

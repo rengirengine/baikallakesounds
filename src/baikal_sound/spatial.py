@@ -1,8 +1,8 @@
-"""Placing sources around the listener (the camera).
+"""Placement of sources around the listener, which is the camera.
 
-Every source gets a distance gain ``1 / (1 + d / ref)``, a pan from its bearing, and
-air delay at the speed of sound. Moving sources are read through a variable delay
-line, so their Doppler shift is physical rather than designed.
+Each source receives the distance gain ``1 / (1 + d / ref)``, a pan from its bearing
+and an air delay at the speed of sound. Moving sources are read through a variable
+delay line, so their Doppler shift follows from the physics.
 """
 import math
 
@@ -13,7 +13,7 @@ from .dsp.filters import lp
 
 
 class Listener:
-    """The camera's position and orientation sampled at control rate."""
+    """Camera position and orientation, sampled at control rate."""
 
     def __init__(self, times, eye, forward, right):
         self.times, self.eye, self.forward, self.right = times, eye, forward, right
@@ -38,19 +38,19 @@ class Listener:
         return np.interp(self.times - s, self.times, a)
 
     def index(self, t):
-        """Control-rate index of time ``t`` (clamped to the shot)."""
+        """Return the control-rate index of time ``t``, clamped to the shot."""
         return int(min(max(t, 0.0), self.times[-1]) * 100)
 
     # -- placement -------------------------------------------------------------
     def spatial(self, P, ref):
-        """Gain, pan and distance over the whole shot for a source path ``P`` (n, 3)."""
+        """Return the gain, pan and distance over the shot for a source path ``P`` of shape (n, 3)."""
         d = np.asarray(P, float) - self.eye
         dist = np.linalg.norm(d, axis=-1)
         az = np.arctan2((d * self.right).sum(-1), (d * self.forward).sum(-1))
         return 1.0 / (1.0 + dist / ref), np.clip(1.45 * np.sin(az), -0.9, 0.9), dist
 
     def spatial_at(self, t, P, ref):
-        """Gain, pan and distance at one moment ``t`` for a fixed point ``P``."""
+        """Return the gain, pan and distance at time ``t`` for a fixed point ``P``."""
         t = min(max(t, 0.0), 30.0)
         i = min(int(t * 100), len(self.times) - 2)
         w = t * 100 - i
@@ -65,9 +65,10 @@ class Listener:
     def moving(self, stem, sig, P, ref, gain=1.0, absorb=150.0, lpf=1100.0):
         """Render a moving source into ``stem``.
 
-        ``sig`` is the source signal with ``PRE`` samples of pre-roll; ``P`` its path at
-        control rate. Distance delays (Doppler), dulls (low-pass cross-fade reaching full
-        at ``absorb`` metres) and attenuates it.
+        ``sig`` is the source signal with ``PRE`` samples of pre-roll, and ``P`` is its
+        path at control rate. The signal is delayed by distance, which produces the
+        Doppler shift. It is also attenuated and dulled by a cross-fade to a low-passed
+        copy that reaches full strength at ``absorb`` meters.
         """
         g, pan, dist = self.spatial(P, ref)
         idx = (self.t_audio - self.up(dist) / C_AIR) * SR + PRE
@@ -77,10 +78,11 @@ class Listener:
         stem.full(y * self.up(g) * gain, self.up(pan))
 
     def lake_point(self, t, dist, az_deg, track):
-        """A point on the open ice ``dist`` metres from the camera at bearing ``az_deg``.
+        """Return a point on the open ice ``dist`` meters from the camera at bearing ``az_deg``.
 
-        Tries bearings fanning out from ``az_deg`` until one lands on the lake (at least
-        25 m lakeward of the track); falls back to straight behind the camera.
+        The search tries bearings that fan out from ``az_deg`` until it finds a point at
+        least 25 m lakeward of the track. If the search fails, the point lies directly
+        behind the camera.
         """
         i = self.index(t)
         f = self.forward[i].copy()

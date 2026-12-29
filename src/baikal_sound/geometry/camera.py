@@ -1,16 +1,21 @@
-"""The camera path, which is where the listener is.
+"""Camera path, which also defines the listener position.
 
-The camera is keyed relative to the moving train: each key row gives how far behind
-the locomotive's front the camera stands, how far toward the lake, how high, and
-where it looks. Columns are interpolated with PCHIP (smooth, no overshoot).
+The camera keys are relative to the moving train. Each key row gives the distance of
+the camera behind the locomotive front, its offset toward the lake, its height and its
+look-at point. The columns are interpolated with PCHIP, which is smooth and does not
+overshoot.
 """
 from dataclasses import dataclass, field
 
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 
-# t (s), back (m behind the loco front; negative = ahead), lateral (toward the lake),
-# height, lead (look-at point behind the front), lift (look-at height above the rails + 2.5 m)
+#   t        time (s)
+#   back     distance behind the locomotive front (m), with negative values ahead of it
+#   lateral  offset toward the lake (m)
+#   height   height above the rails (m)
+#   lead     distance of the look-at point behind the front (m)
+#   lift     height of the look-at point above the rails, in addition to 2.5 m (m)
 KEYS = (
     (0.0, -170.0, 250.0, 70.0, 50.0, 26.0),
     (7.0, -70.0, 125.0, 44.0, 38.0, 8.0),
@@ -25,12 +30,12 @@ COLUMNS = ('t', 'back', 'lateral', 'height', 'lead', 'lift')
 
 @dataclass
 class CameraPath:
-    """Camera eye and look-at point as functions of time, following a train on ``track``.
+    """Camera eye and look-at point over time for a train on ``track``.
 
-    ``front(t)`` is the arc length of the locomotive's front coupler at time t.
+    ``front(t)`` returns the arc length of the locomotive's front coupler at time ``t``.
     """
     track: object
-    s0: float                       # loco front at t = 0 (arc length, m)
+    s0: float                       # arc length of the locomotive front at time zero (m)
     speed: float                    # train speed (m/s)
     keys: tuple = KEYS
     _curves: dict = field(init=False, repr=False)
@@ -44,16 +49,16 @@ class CameraPath:
         return self.s0 + self.speed * t
 
     def column(self, name, t):
-        """One keyed column ('back', 'lateral', 'height', 'lead', 'lift') at time(s) t."""
+        """Return the keyed column ``name`` ('back', 'lateral', 'height', 'lead' or 'lift') at the times ``t``."""
         return self._curves[name](t)
 
     def eye_target(self, t):
-        """Eye and look-at positions, each (n, 3), at times ``t`` (n,)."""
+        """Return the eye and look-at positions, each of shape (n, 3), at the times ``t`` of shape (n,)."""
         t = np.asarray(t, float)
         back, lat, hgt, lead, lift = (self.column(c, t) for c in COLUMNS[1:])
         sf = self.front(t)
         sc = sf - back
-        # a smoothed track direction around the camera's station
+        # average the track direction over 60 m around the camera's station
         tdir = np.mean([self.track.tangent(sc + d) for d in (-30, -15, 0, 15, 30)], axis=0)
         tdir[..., 1] = 0
         tdir /= np.linalg.norm(tdir, axis=-1, keepdims=True)

@@ -1,4 +1,4 @@
-"""The pipeline: build every stem in order, layer them into the mix, report."""
+"""Render pipeline. The stems are built in order, mixed and summarized in a report."""
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -16,18 +16,18 @@ DEFAULT_SEED = 505
 class Soundtrack:
     L: np.ndarray
     R: np.ndarray
-    stems: dict                     # name -> Stem (levelled, dry)
+    stems: dict                     # leveled dry Stem objects by name
     info: dict = field(default_factory=dict)
 
     def stereo(self):
         return np.stack([self.L, self.R], 1)
 
     def group(self, name):
-        """Dry sum (L, R) of a stem group ('train', 'branch')."""
+        """Return the dry sum ``(L, R)`` of the stem group ``name``, either 'train' or 'branch'."""
         return group(self.stems, GROUPS[name])
 
     def report(self):
-        """Event counts, horn timing and per-window levels (text)."""
+        """Return a text report of event counts, horn timing and levels per time window."""
         i = self.info
         lines = [f"joint hits {i['joint_hits']}, branch whumps {i['branch_whumps']}, ice ticks {i['ice_ticks']}, "
                  f"max curvature {i['max_curvature']:.5f} (R {1 / max(i['max_curvature'], 1e-9):.0f} m)",
@@ -44,7 +44,7 @@ class Soundtrack:
 
 
 def build_stems(ctx, log=None):
-    """Run every builder in BUILD_ORDER (they share one random stream); return name -> Stem."""
+    """Run the builders in ``BUILD_ORDER`` and return a dictionary of stems by name. The builders share one random stream."""
     stems = {}
     for name, build in BUILD_ORDER:
         if log:
@@ -54,7 +54,7 @@ def build_stems(ctx, log=None):
 
 
 def render(scene=None, seed=DEFAULT_SEED, log=None):
-    """Render the soundtrack. Same scene and seed give the same result."""
+    """Render the soundtrack. The result is deterministic for a given scene and seed."""
     ctx = RenderContext.create(scene, seed)
     stems = build_stems(ctx, log=log)
     L, R = mix(stems, ctx.windows)

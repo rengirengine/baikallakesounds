@@ -1,7 +1,8 @@
 """Sound sources. Each builder takes a RenderContext and returns one Stem.
 
-The builders share the context's random stream, so BUILD_ORDER is part of the design:
-reordering them changes the noise in every later stem (not the timing or levels).
+The builders share the random stream of the context. For this reason, BUILD_ORDER is
+part of the design. Reordering the builders changes the noise in later stems, while the
+timing and the levels stay the same.
 """
 from .branch_snow import branch_snow
 from .horn import horn

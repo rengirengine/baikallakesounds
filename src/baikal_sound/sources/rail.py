@@ -1,8 +1,9 @@
-"""Wheels on rails: joint hits, rolling roar and flange rub.
+"""Wheel and rail sounds, including joint hits, rolling roar and flange rub.
 
-25 m jointed rail (R65) with aligned joints, as on the line in 1990. Every axle crosses
-every joint, so the bogie geometry sets the rhythm: Co-Co bogies (2.3 m) give the
-engine's "ta-ta-tam", the cars' 2.4 m bogies give "ta-tam" pairs.
+The track has 25 m jointed rail with aligned joints. Each axle crosses each joint, so
+the bogie geometry determines the rhythm. The three-axle locomotive bogies, with axles
+2.3 m apart, give a "ta-ta-tam" pattern. The two-axle car bogies, with a 2.4 m
+wheelbase, give "ta-tam" pairs.
 """
 import numpy as np
 
@@ -11,13 +12,16 @@ from ..dsp import bp, dist_lp, hp, lfo, lp, pink, sstep, unit
 from ..stem import Stem
 
 RAIL_LENGTH = 25.0
-JOINT_PHASE = 11.3          # joints at s0 - 800 + 11.3 + 25 k (the picture's visible joints sit here)
+JOINT_PHASE = 11.3          # joint offset (m), so that joints lie at s0 - 800 + 11.3 + 25 * k as in the picture
 
 
 def joint_hit(rng, heavy, dist):
-    """A wheel crossing a rail joint in hard frost: the step-up click, a short metallic
-    edge (band-limited noise, no sine partials), the unsprung mass thumping down, and
-    the sleeper/ballast knock."""
+    """Synthesize a wheel crossing a rail joint in hard frost.
+
+    The hit combines the step-up click, a short metallic edge of band-limited noise
+    without sine partials, the thump of the unsprung mass and the knock of the sleeper
+    and ballast.
+    """
     n = int(0.30 * SR)
     t = np.arange(n) / SR
     click = hp(rng.standard_normal(n) * np.exp(-t / 0.0016) * np.minimum(1.0, t / 0.0002), 900) * 0.9
@@ -31,7 +35,7 @@ def joint_hit(rng, heavy, dist):
 
 
 def joints(ctx):
-    """Every axle over every joint it crosses during the shot."""
+    """Render a hit for each joint that each axle crosses during the shot."""
     sc, lis, rng = ctx.scene, ctx.listener, ctx.rng
     stem = Stem('joints')
     stations = np.arange(sc.s0 - 800 + JOINT_PHASE, sc.s0 + 1100, RAIL_LENGTH)
@@ -51,7 +55,7 @@ def joints(ctx):
 
 
 def rolling(ctx):
-    """Rolling roar, low rumble and snow hiss from every bogie, each with its own slow swell."""
+    """Render the rolling roar, low rumble and snow hiss of each bogie with an individual slow swell."""
     lis, rng = ctx.listener, ctx.rng
     stem = Stem('rolling')
     n_long = N + 50 * SR
@@ -60,7 +64,7 @@ def rolling(ctx):
     base_sn = unit(bp(rng.standard_normal(n_long), 2800, 9000))
     for k, (off, heavy) in enumerate(ctx.scene.consist.bogies()):
         g, pan, dist = lis.spatial(ctx.on_track(off, 0.4), 22.0)
-        o = int(((k * 3.71) % 45.0) * SR)       # each bogie reads its own stretch of the noise
+        o = int(((k * 3.71) % 45.0) * SR)       # offset into the shared noise so that each bogie uses a different stretch
         am = 1.0 + 0.18 * lfo(1.2, 100 + k)
         hi = lis.up(g / (1 + dist / 80.0) * am)
         lo = lis.up(g * am)
@@ -70,7 +74,7 @@ def rolling(ctx):
 
 
 def flange(ctx):
-    """Broadband flange rub on the tighter curves (radius under ~420 m), never a tonal squeal."""
+    """Render broadband flange rub on curves with a radius below about 420 m. The rub does not become a tonal squeal."""
     lis, rng, track = ctx.listener, ctx.rng, ctx.scene.track
     stem = Stem('flange')
     kmax = 0.0

@@ -1,7 +1,7 @@
-"""Weather: the Kultuk wind, blowing snow over the ice, and the taiga.
+"""Weather sounds, including the wind, blowing snow over the ice and the taiga.
 
-Every gust-driven layer follows the picture's travelling gust (the one that bends the
-trees) through its gain only. No filter frequency ever moves, so there is no whoosh.
+Gust-driven layers follow the traveling gust that bends the trees in the picture. The
+gust controls their gain alone. Filter frequencies stay fixed to avoid a "whoosh".
 """
 import math
 from dataclasses import dataclass
@@ -15,19 +15,19 @@ from ..geometry.gust import gust
 from ..score import CREAK_TIMES
 from ..stem import Stem
 
-EAR_LAG = 0.35              # s: the right ear hears each gust this much later
-FOREST_EDGE = 28.0          # m inland of the track where the forest gust is sampled
-CANOPY_HEIGHT = 12.0        # m, height used for the camera's distance to the trees
+EAR_LAG = 0.35              # delay of each gust at the right ear relative to the left (s)
+FOREST_EDGE = 28.0          # distance inland of the track at which the forest gust is sampled (m)
+CANOPY_HEIGHT = 12.0        # canopy height used for the camera's distance to the trees (m)
 
 
 @dataclass
 class Gusts:
-    at_eye: np.ndarray      # gust at the camera, mixed with a slow random component (0..1)
-    in_forest: np.ndarray   # gust at the forest edge the camera looks along (0..1)
+    at_eye: np.ndarray      # gust at the camera mixed with a slow random component, from 0 to 1
+    in_forest: np.ndarray   # gust at the forest edge in the camera's view, from 0 to 1
 
 
 def gusts(ctx):
-    """Gust strength at the camera and in the trees, at control rate (computed once per render)."""
+    """Return the gust strength at the camera and in the trees at control rate. The values are computed once per render and cached."""
     if 'gusts' not in ctx.cache:
         sc, lis = ctx.scene, ctx.listener
         g_eye = gust(lis.eye[:, [0, 2]], lis.times, sc.wind)
@@ -43,8 +43,12 @@ def gusts(ctx):
 
 
 def _wind_channel(ctx, seed, lag):
-    """Broadband wind: three fixed bands (dark hush, body, bright edge) cross-faded by gust
-    strength. Loudness and spectral tilt change; no filter frequency moves."""
+    """Return one channel of broadband wind.
+
+    Gust strength cross-fades three fixed bands, a dark hush, a body and a bright edge.
+    The loudness and the spectral tilt change with the gust, while the filter
+    frequencies stay fixed.
+    """
     lis = ctx.listener
     g = lis.up(lis.shift(gusts(ctx).at_eye, lag))
     base = pink(N, seed, 1.15)
@@ -56,7 +60,7 @@ def _wind_channel(ctx, seed, lag):
 
 
 def wind(ctx):
-    """Kultuk wind: decorrelated pink noise per ear, the right ear lagging the gust."""
+    """Render the wind as decorrelated pink noise for each ear, with the right ear lagging the gust."""
     stem = Stem('wind')
     stem.L += _wind_channel(ctx, 11, 0.0)
     stem.R += _wind_channel(ctx, 12, EAR_LAG)
@@ -64,8 +68,12 @@ def wind(ctx):
 
 
 def _snow_channel(ctx, seed, lag):
-    """Pozyomka: grain impacts whose density rises steeply with gust strength past a
-    saltation threshold, plus a high drift hiss; softer when the camera is high."""
+    """Return one channel of drifting snow.
+
+    Above a saltation threshold, the density of grain impacts rises steeply with gust
+    strength. The layer also contains a high drift hiss and becomes softer when the
+    camera is high.
+    """
     lis = ctx.listener
     r = np.random.default_rng(seed)
     g = lis.up(lis.shift(gusts(ctx).at_eye, lag + 0.35))
@@ -80,7 +88,7 @@ def _snow_channel(ctx, seed, lag):
 
 
 def snow(ctx):
-    """Blowing snow over the smooth ice, decorrelated per ear."""
+    """Render blowing snow over the smooth ice, decorrelated between the ears."""
     stem = Stem('snow')
     stem.L += _snow_channel(ctx, 21, 0.0)
     stem.R += _snow_channel(ctx, 22, 0.25)
@@ -88,7 +96,7 @@ def snow(ctx):
 
 
 def _forest_proximity(ctx):
-    """How close the camera is to the trees (0..1), and the nearest tree at each moment."""
+    """Return the proximity of the camera to the trees, from 0 to 1, and the nearest tree at each control time."""
     eye = ctx.listener.eye
     trees = ctx.scene.trees
     d, nearest = cKDTree(trees[:, [0, 2]]).query(eye[:, [0, 2]])
@@ -97,8 +105,11 @@ def _forest_proximity(ctx):
 
 
 def _forest_channel(ctx, seed, prox):
-    """Wind in spruce and pine needles: broadband hiss with a granular flutter, loud only
-    when the camera is near the trees and the gust is in them."""
+    """Return one channel of wind in spruce and pine needles.
+
+    The broadband hiss has a granular flutter. It grows loud when the camera is near the
+    trees while the gust passes through them.
+    """
     lis = ctx.listener
     r = np.random.default_rng(seed)
     nz = r.standard_normal(N)
@@ -109,7 +120,7 @@ def _forest_channel(ctx, seed, prox):
 
 
 def creak(rng, dur=1.1):
-    """A frozen trunk working in the wind: irregular stick-slip pulses through broad wood resonances."""
+    """Synthesize a frozen trunk creaking in the wind from irregular stick-slip pulses through broad wood resonances."""
     n = int((dur + 0.3) * SR)
     t, times = 0.0, []
     while t < dur:
@@ -124,7 +135,7 @@ def creak(rng, dur=1.1):
 
 
 def forest(ctx):
-    """Taiga hiss per ear, plus two trunks creaking near the camera."""
+    """Render the taiga hiss for each ear and two trunk creaks near the camera."""
     lis, rng, trees = ctx.listener, ctx.rng, ctx.scene.trees
     prox, nearest = _forest_proximity(ctx)
     stem = Stem('forest')
